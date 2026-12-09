@@ -19,6 +19,11 @@ jobs:
           node-version: 22.x
       - run: corepack enable
       - run: yarn install --no-immutable
+      # The lockfile yarn made, so it can be committed (the Bitfocus module checks need one)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: yarn-lock
+          path: yarn.lock
       # Nothing is packaged or published unless the tests pass
       - run: yarn test
       - run: yarn package
