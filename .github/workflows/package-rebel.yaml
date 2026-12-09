@@ -19,11 +19,18 @@ jobs:
           node-version: 22.x
       - run: corepack enable
       - run: yarn install --no-immutable
-      # The lockfile yarn made, so it can be committed (the Bitfocus module checks need one)
-      - uses: actions/upload-artifact@v4
-        with:
-          name: yarn-lock
-          path: yarn.lock
+      # Commit the lockfile yarn made, if it changed (the Bitfocus module checks need one).
+      # Pushes made with the workflow token don't start workflows, so this can't loop.
+      - name: Keep the lockfile
+        if: github.ref == 'refs/heads/rebel'
+        run: |
+          if [ -n "$(git status --porcelain yarn.lock)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add yarn.lock
+            git commit -m "Update yarn.lock (made by CI)"
+            git push
+          fi
       # Nothing is packaged or published unless the tests pass
       - run: yarn test
       - run: yarn package
