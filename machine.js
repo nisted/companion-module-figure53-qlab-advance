@@ -827,6 +827,9 @@ export class QLabMachine {
 		if (0 == this.pollCount % (this.config.useTenths ? 50 : 20)) {
 			this.readPatchLists()
 		}
+		if (0 == this.pollCount % (this.config.useTenths ? 10 : 4)) {
+			this.readPlaylistItems()
+		}
 
 		if (Object.keys(this.requestedCues).length > 0) {
 			let variableValues = {}
@@ -1708,6 +1711,36 @@ export class QLabMachine {
 			}
 		} finally {
 			this.readingPatches = false
+		}
+	}
+
+	/**
+	 * The current cue of the running and playhead Playlist Group cues (#183), about once a second.
+	 * QLab doesn't announce it, so it is asked for while such a group is running or at the playhead.
+	 */
+	async readPlaylistItems() {
+		if (!this.useTCP || !this.ready || this.qVer < 5) return
+		const values = {}
+		for (const [prefix, id] of [
+			['r_pl', this.runningCue?.uniqueID],
+			['n_pl', this.nextCue],
+		]) {
+			const q = this.wsCues[id]
+			if (!q || q.qType !== 'group' || Number(q.qMode) !== 6) {
+				values[`${prefix}_current`] = ''
+				values[`${prefix}_current_name`] = ''
+				continue
+			}
+			const j = await this.request(`/cue_id/${id}/playlist/currentCueID`).catch(() => null)
+			const cur = j?.status === 'ok' ? String(j.data ?? '') : ''
+			const c = this.wsCues[cur]
+			values[`${prefix}_current`] = c?.qNumber ?? ''
+			values[`${prefix}_current_name`] = c?.qName ?? ''
+		}
+		const changed = Object.entries(values).some(([k, v]) => this.lastPlaylist?.[k] !== v)
+		if (changed) {
+			this.lastPlaylist = values
+			this.setVariableValues(values)
 		}
 	}
 

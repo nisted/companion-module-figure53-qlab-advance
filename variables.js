@@ -181,5 +181,21 @@ export function compileVariableDefinition() {
 			name: 'Running Cue Video Patch (stage)',
 			variableId: 'r_vpatch',
 		},
+		{
+			name: 'Running Playlist Group: current cue number',
+			variableId: 'r_pl_current',
+		},
+		{
+			name: 'Running Playlist Group: current cue name',
+			variableId: 'r_pl_current_name',
+		},
+		{
+			name: 'Playhead Playlist Group: current cue number',
+			variableId: 'n_pl_current',
+		},
+		{
+			name: 'Playhead Playlist Group: current cue name',
+			variableId: 'n_pl_current_name',
+		},
 	]
 }

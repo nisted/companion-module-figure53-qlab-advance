@@ -4,7 +4,7 @@
 	"main": "qlabfb.js",
 	"type": "module",
 	"scripts": {
-		"test": "node --test test/*.test.mjs",
+		"test": "node --import ./test/register-stubs.mjs --test --test-timeout=120000 test/*.test.mjs",
 		"package": "companion-module-build"
 	},
 	"license": "MIT",
@@ -20,6 +20,8 @@
 		"@companion-module/tools": "^3.1.1"
 	},
 	"engines": {
-		"node": "^22.20"
-	}
+		"node": "^22.20",
+		"yarn": "^4"
+	},
+	"packageManager": "yarn@4.18.0"
 }

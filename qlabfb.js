@@ -27,6 +27,7 @@ import {
 } from './rebel/config.js'
 import { firingPlan, followSlot, groupTops, targetChoices } from './rebel/targets.js'
 import { convertOptions, legacyContext, textOptions } from './rebel/options.js'
+import { addTooltips } from './rebel/tooltips.js'
 import { convertPresets, rebelPresets } from './rebel/presets.js'
 import { copyCues } from './rebel/copy.js'
 
@@ -358,7 +359,7 @@ export default class QLabRebel extends InstanceBase {
 		const base = this.compiledFor(this.listSlot()).actions
 		const out = {}
 		for (const [id, def] of Object.entries(base)) {
-			const options = convertOptions(def.options ?? [])
+			const options = addTooltips(convertOptions(def.options ?? []), 'action', id, def.name)
 			out[id] = {
 				name: def.name,
 				description: def.description,
@@ -415,7 +416,7 @@ export default class QLabRebel extends InstanceBase {
 		const base = this.compiledFor(this.listSlot()).feedbacks
 		const out = {}
 		for (const [id, def] of Object.entries(base)) {
-			const options = convertOptions(def.options ?? [])
+			const options = addTooltips(convertOptions(def.options ?? []), 'feedback', id, def.name)
 			const feedback = {
 				type: def.type,
 				name: def.name,

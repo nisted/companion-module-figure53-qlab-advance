@@ -1,4 +1,86 @@
-# Help for the QLabFB module
+# Help for the QLab Rebel module
+
+## QLab Rebel: several QLabs, one connection
+
+This is the QLab Rebel: the official Figure 53 QLab module with a few extras, the big one being that **one connection talks to as many QLab Macs as you like**. A main and a backup, a third for luck, side screens on their own Mac: all from the same buttons.
+
+QLab Rebel is part of a little crew of Companion modules: some brand new, some old favourites given a good tweak. Want to know who else is in the crew, or grab the freshest version of each one? It's all here: https://github.com/nisted/companion-modules
+
+### Machines
+
+Each QLab Mac is a **machine**. Set how many on the connection page (**Number of QLab machines**, default 3). Raise it, press **Save**, then close and reopen the connection page to see the new machines.
+
+Every machine has two names:
+
+- a **fixed name**: F53QL1, F53QL2, F53QL3... (Figure 53 QLab). It never changes. Buttons, groups and variables use it, so renaming a machine breaks nothing.
+- a **name of your own**: Main, Backup, Side screens. It shows in the Target dropdowns, the log and the status, never in variable names.
+
+Each machine's variables start with its fixed name: `$(qlab:f53ql2_r_name)` is the running cue's name on F53QL2.
+
+For each machine: name, the QLab computer (picked from the network list on machines 1 to 8, or typed in), port, OSC passcode, workspace, cue list and **Delay time (ms)**. **Workspace and cue list** can be the machine's own, or **Duplicate machine X**: it then always uses machine X's workspace and cue list, and follows X whenever X changes.
+
+**Use TCP?**, **Use Tenths?** and **Expose cue name variables?** are set once under *Settings for every machine*. Tick **Own TCP / Tenths / Expose settings** on a machine to give it its own.
+
+### Groups and targets
+
+A **group** is a list of machines in priority order, typed as slot numbers: `1, 2` means F53QL1 first, F53QL2 next. Set how many groups with **Number of groups** (default 1, called Show, holding `1, 2`). There's always a built-in group **All**: every machine, in slot order.
+
+Every action and feedback has a **Target**: the default group (set on the connection page, starts as All), All, a group, or one machine. As an expression it can be a group name, a machine's own name or its fixed name.
+
+When a button fires a group:
+
+1. the **top connected machine** fires straight away;
+2. every other connected machine fires after its **delay** (the machine's own from the connection page, or the action's **Delay time (ms)** override);
+3. if the top machine is offline, the next connected one **steps up** and fires straight away, and the delays count from it.
+
+**Feedbacks and the main variables** (the ones without a prefix, e.g. `$(qlab:r_name)`) follow the top connected machine: feedbacks of their Target, the main variables of the default group. `$(qlab:follow)` says which machine that is.
+
+Delays are in milliseconds, like everywhere else in Companion: pick 1000 to 10000 from the list or type any number, 0 or more, no upper limit. Text or negative numbers are logged and ignored.
+
+With UDP a machine can't tell whether QLab is there, so it always counts as connected and never steps down.
+
+### Buttons from the official QLab module
+
+They keep working. Their Target shows *Old button: as the connection page says*: by default they go to **machine 1 (F53QL1)** only, as before. Change **Buttons from the official module go to** to *The default group* to send them to the group instead. The official module's settings move to machine 1 when you update.
+
+### Machine status
+
+- `$(qlab:f53ql1_status)`: Not set up, Offline, Connected, or Top of (the groups it's top of).
+- `$(qlab:g1_top)`, `$(qlab:all_top)`: the fixed name of the top connected machine of each group (`_top_name` for its own name).
+- Feedback **Machine status**: connected, offline, or top of a group. There's a preset per machine in *Machines*.
+
+### Copying cues between machines
+
+**Copy cues between machines** copies from any machine to any other (QLab 5, TCP, and the target's passcode needs **Edit** access).
+
+- **Mode**: *Update differences* (default) changes only what differs and adds missing cues; *Rebuild* deletes the target's cues in scope and makes them again.
+- **Scope**: whole workspace (default), one cue list, or the cues selected on the source.
+- **Cues running on the target**: skip them (default, set on the connection page), refuse to copy while anything runs, or copy anyway. Each button can override it.
+- **Every copy needs a second press.** The first press shows the prompt (e.g. *Copy, skipping running cues?*) on the button and in `$(qlab:copy_prompt)`; press again within the **confirm time** (connection page, default 5 seconds). Otherwise the prompt goes away and nothing is copied. Feedbacks *Copy waiting for the second press* and *Copy in progress* light the button.
+
+What copies: names, numbers, notes, colours, flags, arming, continue modes, waits, files, levels (main and outputs), patches and the settings of audio, mic, video, camera, text, light, fade, network, MIDI, MIDI file, timecode, group, devamp and the target-type cues. Cues that point at other cues point at the copies. A Script cue's script can't be written over OSC, so it has to be pasted by hand (the log says which). Media files must be at the same place on the target Mac, and patches must exist there with the same IDs.
+
+### Patches
+
+- Variables `s_patch`, `n_patch`, `r_patch`: the audio output patch of the selected, playhead and running cue. `s_vpatch`, `n_vpatch`, `r_vpatch`: their video patch (the stage the cue is patched to; needs a QLab video licence). Per cue: `q_{num}_patch`, `q_{num}_vpatch`.
+- Feedbacks **Cue Audio Output Patch Matches** and **Cue Video Patch Matches**: pick the patch from the list QLab reports, and the cue (Selected by default, or Running, Playhead, a cue number or ID). **Match by** ID (default, survives renaming the patch) or name (set on the connection page, overridable per button).
+- A group shows the patch its cues share, or *Multiple*.
+- Presets *Selected cue audio patch* and *Selected cue video patch* in *Patches*.
+- QLab doesn't announce changes to its patch list, so the module reads it on connecting, whenever the workspace changes and every 5 seconds.
+
+### Also new
+
+- **Second colour**: QLab 5 cues with *use second colour* switch to it once they start; the colour feedbacks follow (connection page **Show second colour**, overridable per feedback).
+- Per cue: `q_{num}_remaining`, `q_{num}_total`, `q_{num}_prewait_elapsed`, `q_{num}_prewait_left`, `q_{num}_postwait_elapsed`, `q_{num}_postwait_left` (and the `id_{ID}_` versions).
+- **Send custom OSC command** takes several arguments on one line: `"RGBW1.intensity" 10` sends a string and an integer. Quoted text is a string, whole numbers integers, decimals floats.
+- **Playlist control**: next, previous, jump to a cue, loop, shuffle, crossfade on/off/toggle and crossfade time, for the running, playhead, selected or a given Playlist Group cue. `r_pl_current` / `n_pl_current` (and `_name`): the current cue of the running and playhead playlists.
+- **Next Cue / Previous Cue** can move the selection instead of the playhead (*Move*). If the workspace locks the selection to the playhead, both move.
+- **Adjust Audio Level** and the level variables (from upstream PR #223 by Kvesten) and Bonjour discovery (from PR #221 by robertskiba) are in.
+- **Set connection settings** changes any connection setting from a button, a trigger or a variable. Anything it sets shows on the connection page with a **Change back** tick.
+
+---
+
+## About the official module
 
 What does QLab do?
 QLab makes it simple to create intricate designs of light, sound, and video for live performance.
@@ -26,6 +108,8 @@ Contributions for development and maintenance of this open source module are alw
 ---
 
 ## Configuration
+
+In the Rebel these are set for each machine (see *Machines* above); Use TCP, Use Tenths and Expose cue name variables are set once for every machine unless a machine has its own.
 
 | Setting                        | Description                                                                                                                                                                                                                                                                             |
 | ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -147,6 +231,8 @@ Commands implemented:
 | **$(INSTANCENAME:id\_{ID}\_num)**     | Cue number cue ID {ID}. May be blank. See below for certain restrictions.                                        |
 
 To use these, replace INSTANCENAME with the name of your module instance which starts as `qlabfb` unless you change it.
+
+In the Rebel, each of these also exists for each machine with its fixed name in front: `$(INSTANCENAME:f53ql2_n_name)`. Without a prefix they follow the top connected machine of the default group.
 
 ## Feedback available (TCP mode only)
 

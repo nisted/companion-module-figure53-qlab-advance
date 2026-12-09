@@ -218,3 +218,35 @@ test('copy prompt goes away after the confirm time', async () => {
 		await done(t)
 	}
 })
+
+test('per-cue times (#235, #211), second colour (#238) and the playlist cue (#183)', async () => {
+	const q1 = new FakeQLab()
+	const pl = cue('Group', '5', 'Playlist', { mode: 6, isRunning: true, duration: 100, actionElapsed: 0, percentActionElapsed: 0.1 })
+	const song = cue('Audio', '5.1', 'Song', { duration: 60, actionElapsed: 20, preWait: 3, preWaitElapsed: 1, postWait: 2, postWaitElapsed: 0.5, isRunning: true, colorName: 'red', secondColorName: 'blue', useSecondColor: true })
+	pl.cues.push(song)
+	q1.lists[0].cues.push(pl)
+	pl['playlist/currentCueID'] = song.uniqueID
+	await q1.listen()
+	const r = new Rebel({ label: 'qlab' })
+	await r.init({ machine_count: 1, m1_host: '127.0.0.1', m1_port: String(q1.port) })
+	try {
+		assert.ok(await until(() => r.vars.q_5_1_name === 'Song' || r.vars['q_5.1_name'] === 'Song', 9000), 'cues read')
+		const v = (k) => r.vars[`q_5.1_${k}`]
+		assert.equal(v('total'), 60)
+		assert.equal(v('remaining'), 40)
+		assert.equal(v('prewait_elapsed'), 1)
+		assert.equal(v('prewait_left'), 2)
+		assert.equal(v('postwait_left'), 1.5)
+		const m = r.machines.get(1)
+		const q = m.wsCues[song.uniqueID]
+		const blue = m.colorOf(q)
+		assert.notEqual(blue, q.qColor, 'running cue shows its second colour')
+		assert.equal(m.colorOf(q, 'off'), q.qColor)
+		r.config.second_colour = false
+		assert.equal(m.colorOf(q), q.qColor, 'connection page off: first colour')
+		assert.ok(await until(() => r.vars.r_pl_current_name === 'Song', 4000), `playlist current: ${r.vars.r_pl_current_name}`)
+	} finally {
+		await r.destroy()
+		await q1.close()
+	}
+})

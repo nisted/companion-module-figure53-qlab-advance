@@ -201,7 +201,18 @@ export class FakeQLab {
 		if (a === '/settings/audio/minVolume') return this.reply(s, address, -60)
 		if (a.startsWith('/overrides/')) return this.reply(s, address, true)
 		if (a === '/playheadID' || /\/playheadID$/.test(a)) return this.reply(s, address, 'none')
-		if (a === '/cue/active/valuesForKeys') return this.reply(s, address, null, 'error')
+		if (a === '/cue/active/valuesForKeys') {
+			const running = [...cues.values()].filter((c) => c.isRunning)
+			if (running.length === 0) return this.reply(s, address, null, 'error')
+			const keys = JSON.parse(args[0])
+			// one reply per running cue, as for a valuesForKeys on each
+			for (const c of running) {
+				const data = {}
+				for (const k of keys) data[k] = c[k] ?? (k === 'listName' ? c.name : undefined)
+				this.reply(s, address, data)
+			}
+			return
+		}
 		if (a === '/new') {
 			const made = cue(args[0], '', '')
 			this.lists[0].cues.push(made)
@@ -249,6 +260,7 @@ export class FakeQLab {
 				return this.reply(s, address, null)
 			}
 			if (parts.length === 3 && args.length === 0) return this.reply(s, address, c[parts[2]])
+			if (parts.length === 4 && args.length === 0) return this.reply(s, address, c[`${parts[2]}/${parts[3]}`])
 		}
 		// commands (go, stop, start...): no answer needed
 	}
