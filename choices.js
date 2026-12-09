@@ -87,3 +87,37 @@ export const OVERRIDE = [
 	{ id: 'networkLocalInputEnabled', label: 'Local Network Input [5]', preset: '' },
 	{ id: 'networkLocalOutputEnabled', label: 'Local Network Output [5]', preset: '5' },
 ]
+
+// QLab Rebel (#183)
+export const PLAYLIST_SCOPE = [
+	{ id: 'R', label: 'Running' },
+	{ id: 'D', label: 'Playhead' },
+	{ id: 'S', label: 'Selected' },
+	{ id: 'N', label: 'Cue Number' },
+	{ id: 'I', label: 'Cue ID' },
+]
+
+export const PLAYLIST_DO = [
+	{ id: 'next', label: 'Next' },
+	{ id: 'previous', label: 'Previous' },
+	{ id: 'jump', label: 'Jump to a cue' },
+	{ id: 'loop', label: 'Loop' },
+	{ id: 'shuffle', label: 'Shuffle' },
+	{ id: 'crossfade', label: 'Crossfade' },
+	{ id: 'xtime', label: 'Crossfade time' },
+]
+
+// QLab Rebel: patch feedbacks and second colour
+export const PATCH_SCOPE = [
+	{ id: 'S', label: 'Selected' },
+	{ id: 'R', label: 'Running Cue' },
+	{ id: 'D', label: 'Playhead' },
+	{ id: 'N', label: 'Cue Number' },
+	{ id: 'I', label: 'Cue ID' },
+]
+
+export const SECOND_COLOUR = [
+	{ id: 'default', label: 'As the connection page says' },
+	{ id: 'on', label: 'On' },
+	{ id: 'off', label: 'Off' },
+]

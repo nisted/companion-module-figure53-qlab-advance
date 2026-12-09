@@ -156,5 +156,30 @@ export function compileVariableDefinition() {
 			name: 'Running Cue Color (HEX code)',
 			variableId: 'r_color',
 		},
+		// QLab Rebel
+		{
+			name: 'Selected Cue Audio Output Patch (first only)',
+			variableId: 's_patch',
+		},
+		{
+			name: 'Playhead Cue Audio Output Patch',
+			variableId: 'n_patch',
+		},
+		{
+			name: 'Running Cue Audio Output Patch',
+			variableId: 'r_patch',
+		},
+		{
+			name: 'Selected Cue Video Patch (stage, first only)',
+			variableId: 's_vpatch',
+		},
+		{
+			name: 'Playhead Cue Video Patch (stage)',
+			variableId: 'n_vpatch',
+		},
+		{
+			name: 'Running Cue Video Patch (stage)',
+			variableId: 'r_vpatch',
+		},
 	]
 }

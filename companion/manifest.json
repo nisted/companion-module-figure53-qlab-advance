@@ -1,8 +1,10 @@
 {
+	"$schema": "../node_modules/@companion-module/base/assets/manifest.schema.json",
+	"type": "connection",
 	"id": "figure53-qlab-advance",
 	"name": "figure53-qlab-advance",
 	"shortname": "qlabfb",
-	"description": "QLab plugin for Companion with feedback",
+	"description": "QLab Rebel: several QLab machines (main, backup...) in one connection, with feedback",
 	"version": "0.0.0",
 	"license": "MIT",
 	"repository": "git+https://github.com/bitfocus/companion-module-figure53-qlab-advance.git",
@@ -13,7 +15,7 @@
 			"email": "jjr@ayesti.com"
 		},
 		{
-			"name": "Per Røine",
+			"name": "Per R\u00f8ine",
 			"email": "per.roine@gmail.com"
 		}
 	],
@@ -37,7 +39,35 @@
 		"Media Server"
 	],
 	"bonjourQueries": {
-		"bonjour_host": {
+		"m1_bonjour": {
+			"type": "qlab",
+			"protocol": "tcp"
+		},
+		"m2_bonjour": {
+			"type": "qlab",
+			"protocol": "tcp"
+		},
+		"m3_bonjour": {
+			"type": "qlab",
+			"protocol": "tcp"
+		},
+		"m4_bonjour": {
+			"type": "qlab",
+			"protocol": "tcp"
+		},
+		"m5_bonjour": {
+			"type": "qlab",
+			"protocol": "tcp"
+		},
+		"m6_bonjour": {
+			"type": "qlab",
+			"protocol": "tcp"
+		},
+		"m7_bonjour": {
+			"type": "qlab",
+			"protocol": "tcp"
+		},
+		"m8_bonjour": {
 			"type": "qlab",
 			"protocol": "tcp"
 		}

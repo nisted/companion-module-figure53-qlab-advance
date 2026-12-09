@@ -391,9 +391,29 @@ export function compileActionDefinitions(self) {
 					label: 'Sequence?',
 					id: 'seq',
 					default: false,
+					tooltip:
+						'On: move by sequence (QLab\'s previousSequence: skips cues that auto-continue or auto-follow). Off (default): one cue at a time.',
+				},
+				{
+					// QLab Rebel (#176)
+					type: 'dropdown',
+					label: 'Move',
+					id: 'what',
+					default: 'playhead',
+					choices: [
+						{ id: 'playhead', label: 'Playhead' },
+						{ id: 'selection', label: 'Selection' },
+					],
+					tooltip:
+						'Playhead (default): moves the playhead, as before. Selection: moves the selected cue instead (/select/previous); ' +
+						'Sequence? is not used then. If the workspace locks the selection to the playhead, both move.',
 				},
 			],
 			callback: async (action, context) => {
+				if (action.options.what === 'selection') {
+					await sendCommand(action, '/select/previous', [], true)
+					return
+				}
 				const seq = !!action.options.seq ? 'Sequence' : ''
 				await sendCommand(action, '/playhead/previous' + seq)
 			},
@@ -406,9 +426,29 @@ export function compileActionDefinitions(self) {
 					label: 'Sequence?',
 					id: 'seq',
 					default: false,
+					tooltip:
+						'On: move by sequence (QLab\'s nextSequence: skips cues that auto-continue or auto-follow). Off (default): one cue at a time.',
+				},
+				{
+					// QLab Rebel (#176)
+					type: 'dropdown',
+					label: 'Move',
+					id: 'what',
+					default: 'playhead',
+					choices: [
+						{ id: 'playhead', label: 'Playhead' },
+						{ id: 'selection', label: 'Selection' },
+					],
+					tooltip:
+						'Playhead (default): moves the playhead, as before. Selection: moves the selected cue instead (/select/next); ' +
+						'Sequence? is not used then. If the workspace locks the selection to the playhead, both move.',
 				},
 			],
 			callback: async (action, context) => {
+				if (action.options.what === 'selection') {
+					await sendCommand(action, '/select/next', [], true)
+					return
+				}
 				const seq = !!action.options.seq ? 'Sequence' : ''
 				await sendCommand(action, '/playhead/next' + seq)
 			},
@@ -2005,7 +2045,25 @@ export function compileActionDefinitions(self) {
 						{ id: 's', label: 'String' },
 						{ id: 'i', label: 'Integer' },
 						{ id: 'f', label: 'Float' },
+						{ id: 'm', label: 'Several (one line)' },
 					],
+					tooltip:
+						'None (default), one String, Integer or Float, or Several: any number of arguments on one line (QLab Rebel).',
+				},
+				{
+					// QLab Rebel (#201)
+					type: 'textinput',
+					label: 'Arguments',
+					id: 'argM',
+					default: '',
+					useVariables: true,
+					isVisible: (option, data) => {
+						return option.argType === 'm'
+					},
+					tooltip:
+						'Arguments separated by spaces. Text in "double quotes" is sent as a string (spaces allowed inside); ' +
+						'whole numbers as integers; numbers with a decimal point as floats; anything else as a string. ' +
+						'Example: "RGBW1.intensity" 10 sends a string and an integer.',
 				},
 				{
 					type: 'textinput',
@@ -2057,9 +2115,158 @@ export function compileActionDefinitions(self) {
 							value: parseFloat(await context.parseVariablesInString(action.options.argF)),
 						}
 						break
+					case 'm':
+						arg = parseOscArguments(await context.parseVariablesInString(action.options.argM))
+						break
 				}
 				const cmd = await context.parseVariablesInString(action.options.node)
 				await sendCommand(action, cmd, arg)
+			},
+		},
+		// QLab Rebel (#183): Playlist Group cues
+		playlist: {
+			name: 'Playlist control',
+			description: 'Next, previous or jump to a cue in a Playlist Group cue; loop, shuffle and crossfade settings. QLab 5.',
+			options: [
+				{
+					type: 'dropdown',
+					label: 'Playlist cue',
+					id: 'scope',
+					default: 'R',
+					choices: Choices.PLAYLIST_SCOPE,
+					tooltip:
+						'Which Playlist Group cue: Running (default: the running group), Playhead, Selected, a Cue Number or a Cue ID.',
+				},
+				{
+					type: 'textinput',
+					label: 'Cue Number',
+					id: 'q_num',
+					default: '',
+					useVariables: true,
+					isVisible: (options, data) => {
+						return options.scope === 'N'
+					},
+					tooltip: 'The cue number of the Playlist Group cue.',
+				},
+				{
+					type: 'textinput',
+					label: 'Cue ID',
+					id: 'q_id',
+					default: '',
+					useVariables: true,
+					isVisible: (options, data) => {
+						return options.scope === 'I'
+					},
+					tooltip: 'The unique ID of the Playlist Group cue.',
+				},
+				{
+					type: 'dropdown',
+					label: 'Do',
+					id: 'what',
+					default: 'next',
+					choices: Choices.PLAYLIST_DO,
+					tooltip:
+						'Next (default) / Previous: start the next or previous cue in the playlist. Jump to: make a cue in the playlist ' +
+						'the current one. Loop, Shuffle, Crossfade: turn on, off or toggle. Crossfade time: set it in seconds.',
+				},
+				{
+					type: 'textinput',
+					label: 'Cue in the playlist (number or ID)',
+					id: 'item',
+					default: '',
+					useVariables: true,
+					isVisible: (options, data) => {
+						return options.what === 'jump'
+					},
+					tooltip: 'The cue number, or unique ID, of the cue inside the playlist to make current.',
+				},
+				{
+					type: 'dropdown',
+					label: 'Set',
+					id: 'onoff',
+					default: 2,
+					choices: Choices.TOGGLE,
+					isVisibleExpression:
+						"$(options:what) == 'loop' || $(options:what) == 'shuffle' || $(options:what) == 'crossfade'",
+					tooltip: 'On, Off, or Toggle (default).',
+				},
+				{
+					type: 'textinput',
+					label: 'Crossfade time (seconds)',
+					id: 'xtime',
+					default: '2',
+					useVariables: true,
+					isVisible: (options, data) => {
+						return options.what === 'xtime'
+					},
+					tooltip: 'Seconds, decimals allowed, 0 or more. Default: 2.',
+				},
+			],
+			callback: async (action, context) => {
+				const opt = action.options
+				let pfx
+				switch (opt.scope) {
+					case 'D':
+						pfx = '/cue/playhead'
+						break
+					case 'S':
+						pfx = '/cue/selected'
+						break
+					case 'N':
+						pfx = `/cue/${String(opt.q_num).trim()}`
+						break
+					case 'I':
+						pfx = `/cue_id/${String(opt.q_id).trim()}`
+						break
+					default:
+						pfx = '/cue/active'
+				}
+				const toggle = async (key) => {
+					const want = parseInt(+opt.onoff)
+					let value = want
+					if (want === 2) {
+						const now = await self.request(`${pfx}/playlist/${key}`).catch(() => null)
+						if (now?.status !== 'ok') {
+							self.log('warn', `Playlist control: couldn't read ${key} to toggle it`)
+							return
+						}
+						value = now.data ? 0 : 1
+					}
+					await sendCommand(action, `${pfx}/playlist/${key}`, { type: 'i', value }, true)
+				}
+				switch (opt.what) {
+					case 'next':
+					case 'previous':
+						await sendCommand(action, `${pfx}/playlist/${opt.what}`, [], true)
+						break
+					case 'jump': {
+						const item = String(opt.item).trim()
+						if (item === '') {
+							self.log('warn', 'Playlist control: no cue given to jump to')
+							return
+						}
+						const isID = item.length > 20 && item.includes('-')
+						await sendCommand(action, `${pfx}/playlist/currentCue${isID ? 'ID' : ''}`, { type: 's', value: item }, true)
+						break
+					}
+					case 'loop':
+						await toggle('doLoop')
+						break
+					case 'shuffle':
+					case 'crossfade':
+						// the same On/Off/Toggle as loop
+						await toggle(opt.what === 'shuffle' ? 'doShuffle' : 'doCrossfade')
+						break
+					case 'xtime': {
+						const t = Number(String(opt.xtime).trim())
+						if (!Number.isFinite(t) || t < 0) {
+							self.log('warn', `Playlist control: crossfade time "${opt.xtime}" isn't 0 or more seconds`)
+							return
+						}
+						await sendCommand(action, `${pfx}/playlist/crossfade/duration`, { type: 'f', value: t }, true)
+						break
+					}
+				}
 			},
 		},
 		copyCueID: {
@@ -2071,4 +2278,26 @@ export function compileActionDefinitions(self) {
 			},
 		},
 	}
+}
+
+/**
+ * Arguments for 'Send custom OSC command' with several arguments (#201):
+ * "quoted text" as strings, whole numbers as integers, decimals as floats, the rest as strings.
+ */
+export function parseOscArguments(text) {
+	const out = []
+	const re = /"((?:[^"\\]|\\.)*)"|(\S+)/g
+	let m
+	while ((m = re.exec(String(text ?? ''))) !== null) {
+		if (m[1] !== undefined) {
+			out.push({ type: 's', value: m[1].replace(/\\(.)/g, '$1') })
+		} else if (/^[+-]?\d+$/.test(m[2])) {
+			out.push({ type: 'i', value: parseInt(m[2], 10) })
+		} else if (/^[+-]?(\d+\.\d*|\.\d+)$/.test(m[2])) {
+			out.push({ type: 'f', value: parseFloat(m[2]) })
+		} else {
+			out.push({ type: 's', value: m[2] })
+		}
+	}
+	return out
 }

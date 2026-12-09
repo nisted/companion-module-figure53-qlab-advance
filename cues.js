@@ -31,6 +31,20 @@ class Cue {
 	qParent = ''
 	qList = ''
 	Notes = ''
+	// QLab Rebel additions
+	qColor2 = 0
+	qColorName2 = ''
+	useSecondColor = false
+	audioPatchName = ''
+	audioPatchID = ''
+	stageName = ''
+	stageID = ''
+	preWaitElapsed = 0
+	postWaitElapsed = 0
+	remaining = 0
+	total = 0
+	preWaitLeft = 0
+	postWaitLeft = 0
 
 	constructor(j, self) {
 		if (j != undefined) {
@@ -44,7 +58,7 @@ function JSONtoCue(newCue, j, self) {
 	newCue.qName = j.listName == '' ? '[none]' : j.listName
 	newCue.qNumber = j.number
 	newCue.qColorName = j.colorName
-	newCue.qType = j.type.toLowerCase()
+	newCue.qType = String(j.type ?? '').toLowerCase()
 	newCue.qMode = j.mode,
 	newCue.isRunning = j.isRunning
 	newCue.isAuditioning = j.isAuditioning
@@ -63,11 +77,25 @@ function JSONtoCue(newCue, j, self) {
   newCue.elapsed = j.actionElapsed
   newCue.preWait = j.preWait
   newCue.postWait = j.postWait
+	// QLab Rebel: second colour (#238), patches (PR #212 and video), times (#235, #211)
+	newCue.qColorName2 = j.secondColorName || ''
+	newCue.qColor2 = newCue.qColorName2 ? (Colors.colorRGB[newCue.qColorName2.toLowerCase().replaceAll(' ', '')] ?? 0) : 0
+	newCue.useSecondColor = !!j.useSecondColor
+	newCue.audioPatchName = j.audioOutputPatchName == null || j.audioOutputPatchName === 'none' ? '' : String(j.audioOutputPatchName)
+	newCue.audioPatchID = j.audioOutputPatchID == null ? '' : String(j.audioOutputPatchID)
+	newCue.stageName = j.stageName == null || j.stageName === 'none' ? '' : String(j.stageName)
+	newCue.stageID = j.stageID == null ? '' : String(j.stageID)
+	newCue.preWaitElapsed = Number(j.preWaitElapsed) || 0
+	newCue.postWaitElapsed = Number(j.postWaitElapsed) || 0
+	newCue.total = Number(j.duration) || 0
+	newCue.remaining = Math.max(0, newCue.total - (Number(j.actionElapsed) || 0))
+	newCue.preWaitLeft = Math.max(0, (Number(j.preWait) || 0) - newCue.preWaitElapsed)
+	newCue.postWaitLeft = Math.max(0, (Number(j.postWait) || 0) - newCue.postWaitElapsed)
 	if (j.notes) {
 		newCue.Notes = j.notes.slice(0, 20)
 	}
 
-	newCue.qColor = Colors.colorRGB[j.colorName.toLowerCase().replaceAll(' ','')]
+	newCue.qColor = Colors.colorRGB[String(j.colorName ?? 'none').toLowerCase().replaceAll(' ', '')]
 
 	const isExistingQ = newCue.uniqueID in self.wsCues
 
