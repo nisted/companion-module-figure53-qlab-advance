@@ -17,9 +17,7 @@ import {
 /** The Target dropdown on every action and feedback */
 export function targetChoices(config) {
 	return [
-		{ id: 'default', label: 'Default group (connection page)' },
-		{ id: 'all', label: 'All machines' },
-		...groupChoices(config),
+		{ id: 'default', label: 'All machines' },
 		...range(machineCount(config)).map((slot) => ({ id: `m${slot}`, label: `Machine: ${machineLabel(config, slot)}` })),
 		{ id: 'legacy', label: 'Old button: as the connection page says' },
 	]
@@ -38,10 +36,7 @@ export function resolveTarget(config, value) {
 			? resolveTarget(config, 'default')
 			: { slots: [1], label: machineLabel(config, 1) }
 	}
-	if (v === 'default') {
-		const g = findGroup(config, config.default_group) ?? 'all'
-		return resolveTarget(config, g)
-	}
+	if (v === 'default') return resolveTarget(config, 'all')
 	if (v.toLowerCase() === 'all') return { slots: range(machineCount(config)), label: 'All' }
 	const gm = /^g(\d+)$/.exec(v)
 	if (gm) {
@@ -81,7 +76,7 @@ export function resolveTarget(config, value) {
 export function firingPlan(config, isConnected, targetValue, delayValue, log) {
 	const target = resolveTarget(config, targetValue)
 	if (target === null) {
-		log('warn', `Target "${targetValue}" isn't a group or machine on this connection; nothing sent.`)
+		log('warn', `Target "${targetValue}" isn't a machine on this connection; nothing sent.`)
 		return []
 	}
 	let override = null

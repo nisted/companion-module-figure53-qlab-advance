@@ -12,7 +12,7 @@ Each QLab Mac is a **machine**. Set how many on the connection page (**Number of
 
 Every machine has two names:
 
-- a **fixed name**: F53QL1, F53QL2, F53QL3... (Figure 53 QLab). It never changes. Buttons, groups and variables use it, so renaming a machine breaks nothing.
+- a **fixed name**: F53QL1, F53QL2, F53QL3... (Figure 53 QLab). It never changes. Buttons and variables use it, so renaming a machine breaks nothing.
 - a **name of your own**: Main, Backup, Side screens. It shows in the Target dropdowns, the log and the status, never in variable names.
 
 Each machine's variables start with its fixed name: `$(qlab:f53ql2_r_name)` is the running cue's name on F53QL2.
@@ -21,19 +21,19 @@ For each machine: name, the QLab computer (picked from the network list on machi
 
 **Use TCP?**, **Use Tenths?** and **Expose cue name variables?** are set once under *Settings for every machine*. Tick **Own TCP / Tenths / Expose settings** on a machine to give it its own.
 
-### Groups and targets
+### Targets
 
-A **group** is a list of machines in priority order, typed as slot numbers: `1, 2` means F53QL1 first, F53QL2 next. Set how many groups with **Number of groups** (default 1, called Show, holding `1, 2`). There's always a built-in group **All**: every machine, in slot order.
+Machines are in **order**: machine 1 (F53QL1) first, then machine 2 and so on, as on the connection page.
 
-Every action and feedback has a **Target**: the default group (set on the connection page, starts as All), All, a group, or one machine. As an expression it can be a group name, a machine's own name or its fixed name.
+Every action and feedback has a **Target**: **All machines** (the default) or one machine. As an expression it can be All, a machine's own name or its fixed name.
 
-When a button fires a group:
+When a button fires all machines:
 
-1. the **top connected machine** fires straight away;
+1. the **top connected machine** (the first connected one in the order) fires straight away;
 2. every other connected machine fires after its **delay** (the machine's own from the connection page, or the action's **Delay time (ms)** override);
 3. if the top machine is offline, the next connected one **steps up** and fires straight away, and the delays count from it.
 
-**Feedbacks and the main variables** (the ones without a prefix, e.g. `$(qlab:r_name)`) follow the top connected machine: feedbacks of their Target, the main variables of the default group. `$(qlab:follow)` says which machine that is.
+**Feedbacks and the main variables** (the ones without a prefix, e.g. `$(qlab:r_name)`) follow the top connected machine: feedbacks of their Target, the main variables of all machines. `$(qlab:follow)` says which machine that is.
 
 Delays are in milliseconds, like everywhere else in Companion: pick 1000 to 10000 from the list or type any number, 0 or more, no upper limit. Text or negative numbers are logged and ignored.
 
@@ -41,13 +41,13 @@ With UDP a machine can't tell whether QLab is there, so it always counts as conn
 
 ### Buttons from the official QLab module
 
-They keep working. Their Target shows *Old button: as the connection page says*: by default they go to **machine 1 (F53QL1)** only, as before. Change **Buttons from the official module go to** to *The default group* to send them to the group instead. The official module's settings move to machine 1 when you update.
+They keep working. Their Target shows *Old button: as the connection page says*: by default they go to **machine 1 (F53QL1)** only, as before. Change **Buttons from the official module go to** to *All machines* to send them to every machine instead. The official module's settings move to machine 1 when you update.
 
 ### Machine status
 
-- `$(qlab:f53ql1_status)`: Not set up, Offline, Connected, or Top of (the groups it's top of).
-- `$(qlab:g1_top)`, `$(qlab:all_top)`: the fixed name of the top connected machine of each group (`_top_name` for its own name).
-- Feedback **Machine status**: connected, offline, or top of a group. There's a preset per machine in *Machines*.
+- `$(qlab:f53ql1_status)`: Not set up, Offline, Connected, or Top.
+- `$(qlab:all_top)`: the fixed name of the top connected machine (`all_top_name` for its own name).
+- Feedback **Machine status**: connected, offline, or the top connected machine. There's a preset per machine in *Machines*.
 
 ### Copying cues between machines
 
@@ -232,7 +232,7 @@ Commands implemented:
 
 To use these, replace INSTANCENAME with the name of your module instance which starts as `qlabfb` unless you change it.
 
-In the Rebel, each of these also exists for each machine with its fixed name in front: `$(INSTANCENAME:f53ql2_n_name)`. Without a prefix they follow the top connected machine of the default group.
+In the Rebel, each of these also exists for each machine with its fixed name in front: `$(INSTANCENAME:f53ql2_n_name)`. Without a prefix they follow the top connected machine.
 
 ## Feedback available (TCP mode only)
 
@@ -289,3 +289,7 @@ QLab allows almost any characters in a Cue Number. Some characters don't play we
 Transport actions, variables, and feedbacks have an ID version that uses the QLab Unique Cue ID as the target instead of the Cue Number. QLab does not show this internal ID so there is a special action **Copy Unique Cue ID** that will temporarily insert the ID of the playhead/selected cue into the ID style actions. \
 The examples and descriptions use {num} as a place marker for the Cue or ID to use.\
 Do not enter the braces {}: To refer to Cue #10 you would enter `q_10_name`.
+
+### Updating from 3.0.0-rebel.1
+
+Groups are gone. Buttons aimed at a group, or at All, now go to **All machines**.

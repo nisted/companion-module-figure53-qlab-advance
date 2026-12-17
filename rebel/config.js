@@ -3,7 +3,7 @@
 // that the 'Set connection settings' action can change (with a Change back tick).
 
 export const DefaultMachineCount = 3
-export const DefaultGroupCount = 1
+export const DefaultGroupCount = 0
 /** Machine slots that get a Bonjour list (each needs its own entry in manifest.json) */
 export const BonjourSlots = 8
 export const MaxCount = 9999
@@ -46,9 +46,9 @@ export function machineCount(config) {
 }
 
 /** Number of groups on this connection (the built-in group All is extra) */
-export function groupCount(config) {
-	const n = Math.floor(Number(config?.group_count))
-	return Number.isFinite(n) && n >= 0 ? Math.min(n, MaxCount) : DefaultGroupCount
+export function groupCount() {
+	// groups were taken out in 3.0.0-rebel.2 (Nige, 17 Dec): always none
+	return 0
 }
 
 export function fixedName(slot) {
@@ -160,8 +160,7 @@ export function machineDelay(config, slot) {
 
 /** The connection-wide fields the action can change */
 const GlobalSettable = [
-	{ id: 'default_group', label: 'Default group', hint: 'A group name, "All", or a group number.' },
-	{ id: 'legacy_target', label: 'Buttons from the official module go to', hint: '"machine 1" or "default group".' },
+	{ id: 'legacy_target', label: 'Buttons from the official module go to', hint: '"machine 1" or "all".' },
 	{ id: 'use_tcp', label: 'Use TCP? (every machine)', hint: 'on or off.' },
 	{ id: 'use_tenths', label: 'Use Tenths? (every machine)', hint: 'on or off.' },
 	{ id: 'expose_vars', label: 'Expose cue name variables? (every machine)', hint: 'on or off.' },
@@ -235,15 +234,11 @@ export function parseSetting(config, field, text) {
 		}
 	}
 	switch (field.id) {
-		case 'default_group': {
-			const g = findGroup(config, t)
-			return g === null ? { ok: false, why: 'needs a group name, "All" or a group number' } : { ok: true, value: g }
-		}
 		case 'legacy_target': {
 			const l = t.toLowerCase().replace(/\s+/g, '')
 			if (['machine1', 'm1', '1', 'f53ql1'].includes(l)) return { ok: true, value: 'm1' }
-			if (['defaultgroup', 'default', 'group'].includes(l)) return { ok: true, value: 'default' }
-			return { ok: false, why: 'needs "machine 1" or "default group"' }
+			if (['all', 'allmachines', 'defaultgroup', 'default'].includes(l)) return { ok: true, value: 'default' }
+			return { ok: false, why: 'needs "machine 1" or "all"' }
 		}
 		case 'use_tcp':
 		case 'use_tenths':
@@ -415,7 +410,6 @@ const onOffChoices = [
  */
 export function GetConfigFields(config, lists) {
 	const mCount = machineCount(config)
-	const gCount = groupCount(config)
 	const fields = [
 		{
 			type: 'static-text',
@@ -426,7 +420,7 @@ export function GetConfigFields(config, lists) {
 				'Controls <a href="https://qlab.app" target="_new">QLab</a> by Figure 53, on as many Macs as you like from one connection: ' +
 				'a main, a backup, side screens and so on. Each Mac is a <b>machine</b> with a fixed name (F53QL1, F53QL2...) used in its ' +
 				'variables, and a name of your own (Main, Backup...) shown everywhere else. ' +
-				'Machines go in <b>groups</b> with a priority order; a button fires the top connected machine of its group straight away ' +
+				'A button aimed at all machines fires the top connected machine (first in machine order) straight away ' +
 				'and the others after their delay. If the top one is offline, the next connected one steps up.' +
 				'<br>Feedback and variables require TCP<br>which will increase network traffic.' +
 				'<br>Want a button, a trigger or a variable to change a setting? Use the <b>Set connection settings</b> action. ' +
@@ -452,29 +446,6 @@ export function GetConfigFields(config, lists) {
 				'Raise it, press Save, then close and reopen this page to see the new machines. ' +
 				'Lowering it removes the last machines; their settings are kept in case you raise it again.',
 		},
-		{
-			type: 'number',
-			id: 'group_count',
-			label: 'Number of groups',
-			width: 6,
-			min: 0,
-			max: MaxCount,
-			default: DefaultGroupCount,
-			tooltip:
-				'How many groups of machines you want, as well as the built-in group "All" (default 1). ' +
-				'Raise it, press Save, then close and reopen this page to see the new groups.',
-		},
-		...lockable(config, {
-			type: 'dropdown',
-			id: 'default_group',
-			label: 'Default group',
-			width: 6,
-			default: 'all',
-			choices: [{ id: 'all', label: 'All (every machine, in slot order)' }, ...groupChoices(config)],
-			tooltip:
-				'Where an action or feedback goes when its Target is "Default group". ' +
-				'Default: All (every machine, top = the lowest-numbered connected machine).',
-		}),
 		...lockable(config, {
 			type: 'dropdown',
 			id: 'legacy_target',
@@ -483,11 +454,11 @@ export function GetConfigFields(config, lists) {
 			default: 'm1',
 			choices: [
 				{ id: 'm1', label: 'Machine 1 (F53QL1) only' },
-				{ id: 'default', label: 'The default group' },
+				{ id: 'default', label: 'All machines' },
 			],
 			tooltip:
 				"Buttons made with the official QLab module have no Target. They go to machine 1 (default), as they always did, " +
-				'or to the default group if you pick that. Their Target field shows "Old button: as the connection page says".',
+				'or to all machines if you pick that. Their Target field shows "Old button: as the connection page says".',
 		}),
 		{
 			type: 'static-text',
@@ -592,40 +563,6 @@ export function GetConfigFields(config, lists) {
 				'seconds (default 5) to copy. Otherwise the prompt goes away and nothing is copied.',
 		}),
 	]
-
-	for (let g = 1; g <= gCount; g++) {
-		const problems = groupMemberProblems(config, g)
-		fields.push(
-			{
-				type: 'static-text',
-				id: `g${g}_head`,
-				width: 12,
-				label: `Group ${g}`,
-				value:
-					problems.length === 0
-						? ''
-						: `<b>Not machines on this connection, left out:</b> ${problems.join(', ')}`,
-			},
-			{
-				type: 'textinput',
-				id: `g${g}_name`,
-				label: 'Group name',
-				width: 4,
-				default: g === 1 ? 'Show' : `Group ${g}`,
-				tooltip: 'Any name, shown in the Target dropdowns (e.g. Show, Side screens). Default: Show for group 1.',
-			},
-			{
-				type: 'textinput',
-				id: `g${g}_members`,
-				label: 'Machines, in priority order',
-				width: 8,
-				default: g === 1 ? '1, 2' : '',
-				tooltip:
-					'Machine slot numbers, highest priority first, separated by commas: "1, 2" means F53QL1 is the top machine and ' +
-					'F53QL2 steps up when F53QL1 is offline. Numbers that aren\'t machines are left out and shown above. Default for group 1: 1, 2.',
-			},
-		)
-	}
 
 	for (let slot = 1; slot <= mCount; slot++) {
 		const own = lists?.(slot) ?? { workspaces: [], cueLists: [] }
@@ -804,8 +741,8 @@ export function range(n) {
  */
 export function validateConfig(config) {
 	config.machine_count = machineCount(config)
-	config.group_count = groupCount(config)
-	if (config.default_group === undefined) config.default_group = 'all'
+	config.group_count = 0
+	config.default_group = 'all'
 	if (config.legacy_target === undefined) config.legacy_target = 'm1'
 	if (config.use_tcp === undefined) config.use_tcp = true
 	if (config.use_tenths === undefined) config.use_tenths = false
@@ -814,10 +751,6 @@ export function validateConfig(config) {
 	if (config.patch_match === undefined) config.patch_match = 'id'
 	if (config.copy_running === undefined) config.copy_running = 'skip'
 	if (config.copy_confirm === undefined) config.copy_confirm = 5
-	for (let g = 1; g <= config.group_count; g++) {
-		if (config[`g${g}_name`] === undefined) config[`g${g}_name`] = g === 1 ? 'Show' : `Group ${g}`
-		if (config[`g${g}_members`] === undefined) config[`g${g}_members`] = g === 1 ? '1, 2' : ''
-	}
 	for (let slot = 1; slot <= config.machine_count; slot++) {
 		const p = (k) => `m${slot}_${k}`
 		if (config[p('name')] === undefined) config[p('name')] = defaultMachineName(slot)
@@ -833,6 +766,5 @@ export function validateConfig(config) {
 		if (config[p('tenths')] === undefined) config[p('tenths')] = false
 		if (config[p('expose')] === undefined) config[p('expose')] = false
 	}
-	if (findGroup(config, config.default_group) === null) config.default_group = 'all'
 	return config
 }

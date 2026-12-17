@@ -93,6 +93,7 @@ export const UpgradeScripts = [
 	},
 	// QLab Rebel 3.0.0: several QLabs in one connection
 	upgradeToRebel,
+	upgradeNoGroups,
 ]
 
 /** The official module's single QLab becomes machine 1 (F53QL1) */
@@ -171,5 +172,25 @@ export function upgradeToRebel(context, props) {
 		}
 		if (changed) result.updatedFeedbacks.push(fb)
 	}
+	return result
+}
+
+/**
+ * QLab Rebel 3.0.0-rebel.2: groups are gone (Nige, 17 Dec). A Target of a group, or the old "All" choice, becomes
+ * "All machines" (id 'default'). Expressions are left as written (they resolve "All" and machine names).
+ */
+export function upgradeNoGroups(_context, props) {
+	const result = { updatedConfig: null, updatedActions: [], updatedFeedbacks: [] }
+	const fixTarget = (item) => {
+		const t = item.options?.target
+		if (!t || typeof t !== 'object' || t.isExpression) return false
+		if (t.value === 'all' || /^g\d+$/.test(String(t.value))) {
+			item.options.target = wrap('default')
+			return true
+		}
+		return false
+	}
+	for (const action of props.actions ?? []) if (fixTarget(action)) result.updatedActions.push(action)
+	for (const fb of props.feedbacks ?? []) if (fixTarget(fb)) result.updatedFeedbacks.push(fb)
 	return result
 }

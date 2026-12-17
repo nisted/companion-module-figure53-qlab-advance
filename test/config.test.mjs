@@ -21,7 +21,7 @@ test('the official module config becomes machine 1; old buttons get Target and D
 		actions: [{ id: 'a', controlId: 'c', actionId: 'go', options: {} }, { id: 'b', controlId: 'c', actionId: 'next', options: { seq: { value: true, isExpression: false } } }],
 		feedbacks: [{ id: 'f', controlId: 'c', feedbackId: 'playhead_bg', options: {} }],
 	}
-	const result = UpgradeScripts[UpgradeScripts.length - 1]({ currentConfig: config }, props)
+	const result = UpgradeScripts[UpgradeScripts.length - 2]({ currentConfig: config }, props)
 	assert.equal(result.updatedConfig.m1_host, '10.0.0.5')
 	assert.equal(result.updatedConfig.m1_port, '53000')
 	assert.equal(result.updatedConfig.m1_passcode, '1234')
@@ -59,18 +59,19 @@ test('delays: 0 or more, no upper limit, text and negatives rejected', () => {
 
 test('targets and the firing plan', () => {
 	const c = validateConfig({ machine_count: 3, g1_members: '2, 1', m1_delay: '500', m2_delay: '1000', m3_delay: '3000' })
-	assert.deepEqual(resolveTarget(c, 'g1').slots, [2, 1])
-	assert.deepEqual(resolveTarget(c, 'Show').slots, [2, 1])
+	assert.equal(resolveTarget(c, 'g1'), null, 'no groups')
+	assert.equal(resolveTarget(c, 'Show'), null)
 	assert.deepEqual(resolveTarget(c, 'default').slots, [1, 2, 3])
 	assert.deepEqual(resolveTarget(c, 'legacy').slots, [1])
-	assert.deepEqual(resolveTarget({ ...c, legacy_target: 'default', default_group: 'g1' }, 'legacy').slots, [2, 1])
+	assert.deepEqual(resolveTarget({ ...c, legacy_target: 'default', default_group: 'g1' }, 'legacy').slots, [1, 2, 3])
 	assert.equal(resolveTarget(c, 'm9'), null)
 	const log = () => {}
-	assert.deepEqual(firingPlan(c, () => true, 'g1', 'own', log), [
-		{ slot: 2, ms: 0 },
-		{ slot: 1, ms: 500 },
+	assert.deepEqual(firingPlan(c, () => true, 'default', 'own', log), [
+		{ slot: 1, ms: 0 },
+		{ slot: 2, ms: 1000 },
+		{ slot: 3, ms: 3000 },
 	])
-	assert.deepEqual(firingPlan(c, (s) => s !== 2, 'g1', 'own', log), [{ slot: 1, ms: 0 }], 'step-up, no delay')
+	assert.deepEqual(firingPlan(c, (s) => s !== 1, 'default', 'own', log), [{ slot: 2, ms: 0 }, { slot: 3, ms: 3000 }], 'step-up, no delay')
 	assert.deepEqual(firingPlan(c, () => true, 'all', '250', log), [
 		{ slot: 1, ms: 0 },
 		{ slot: 2, ms: 250 },
@@ -96,10 +97,9 @@ test('own TCP / Tenths / Expose, or the every-machine settings', () => {
 test('Set connection settings, then Change back', () => {
 	const c = validateConfig({ machine_count: 2, m2_host: '10.0.0.2', m2_delay: '0' })
 	const warnings = []
-	const next = applyActionSettings(c, { m2_host: '10.0.0.9', m2_delay: '-3', default_group: 'Show', use_tcp: 'maybe' }, (w) => warnings.push(w))
+	const next = applyActionSettings(c, { m2_host: '10.0.0.9', m2_delay: '-3', use_tcp: 'maybe' }, (w) => warnings.push(w))
 	assert.equal(next.m2_host, '10.0.0.9')
 	assert.equal(next.m2_host_set, true)
-	assert.equal(next.default_group, 'g1')
 	assert.equal(next.m2_delay, '0')
 	assert.equal(warnings.length, 2)
 	// the page can't change a field the action has set...
@@ -126,4 +126,23 @@ test('custom OSC with several arguments (#201)', () => {
 		{ type: 's', value: 'word' },
 	])
 	assert.deepEqual(parseOscArguments(''), [])
+})
+
+test('no groups: the page has none, and group or All targets upgrade to All machines', async () => {
+	const { GetConfigFields } = await import('../rebel/config.js')
+	const { targetChoices } = await import('../rebel/targets.js')
+	const { upgradeNoGroups } = await import('../upgrades.js')
+	const c = validateConfig({ machine_count: 2, group_count: 3 })
+	assert.equal(c.group_count, 0)
+	const ids = GetConfigFields(c, () => ({ workspaces: [], cueLists: [] })).map((f) => f.id)
+	assert.ok(!ids.some((id) => /^g\d+_|group_count|default_group/.test(id)))
+	assert.deepEqual(targetChoices(c).map((t) => t.id), ['default', 'm1', 'm2', 'legacy'])
+	assert.equal(targetChoices(c)[0].label, 'All machines')
+	const w = (v) => ({ value: v, isExpression: false })
+	const res = upgradeNoGroups({}, {
+		actions: [{ actionId: 'go', options: { target: w('g1') } }, { actionId: 'go', options: { target: w('all') } }, { actionId: 'go', options: { target: w('m2') } }],
+		feedbacks: [{ feedbackId: 'playhead_bg', options: { target: w('g2') } }],
+	})
+	assert.deepEqual(res.updatedActions.map((a) => a.options.target.value), ['default', 'default'])
+	assert.equal(res.updatedFeedbacks[0].options.target.value, 'default')
 })

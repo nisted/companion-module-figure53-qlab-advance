@@ -202,7 +202,7 @@ export default class QLabRebel extends InstanceBase {
 		this.flushVarsSoon()
 	}
 
-	/** The main (unprefixed) variables follow the top connected machine of the default group */
+	/** The main (unprefixed) variables follow the top connected machine */
 	refollow(force) {
 		const slot = followSlot(this.config, (s) => this.isConnected(s), 'default')
 		if (slot === this.followed && !force) return
@@ -242,7 +242,7 @@ export default class QLabRebel extends InstanceBase {
 			let status
 			if (!m || !m.host) status = 'Not set up'
 			else if (!m.isConnected) status = 'Offline'
-			else if (topOf.has(slot)) status = `Top of ${topOf.get(slot).join(', ')}`
+			else if (topOf.has(slot)) status = 'Top'
 			else status = 'Connected'
 			this.pendingVars[`${p}_status`] = status
 			this.pendingVars[`${p}_name`] = friendlyName(this.config, slot)
@@ -348,10 +348,9 @@ export default class QLabRebel extends InstanceBase {
 			choices: targetChoices(this.config),
 			tooltip:
 				tooltip ??
-				'Which QLab machine(s) this goes to. Default group (default): the group picked on the connection page. ' +
-					'A group: its top connected machine fires straight away, the others after their delay; if the top one is offline the ' +
-					"next connected one steps up. A machine: that machine only. As an expression it can also be a group name, a machine's " +
-					'own name, or its fixed name (F53QL2).',
+				'Which QLab machine(s) this goes to. All machines (default): the top connected machine (first in machine order) fires ' +
+					'straight away, the others after their delay; if the top one is offline the next connected one steps up. A machine: ' +
+					"that machine only. As an expression: All, a machine's own name, or its fixed name (F53QL2).",
 		}
 	}
 
@@ -424,7 +423,7 @@ export default class QLabRebel extends InstanceBase {
 				options: [
 					...options,
 					this.targetOption(
-						'Which machine this shows: the top connected machine of a group, or one machine. Default: the default group.',
+						'Which machine this shows: the top connected machine, or one machine. Default: all machines.',
 					),
 				],
 				callback: async (fb, context) => {
@@ -447,7 +446,7 @@ export default class QLabRebel extends InstanceBase {
 		const defs = {}
 		const followedDefs = this.machineDefs.get(this.followed) ?? compileVariableDefinition()
 		for (const d of followedDefs) defs[d.variableId] = { name: d.name }
-		defs.follow = { name: 'Fixed name of the machine the main variables follow (top connected of the default group)' }
+		defs.follow = { name: 'Fixed name of the machine the main variables follow (the top connected machine)' }
 		defs.follow_name = { name: 'Name of the machine the main variables follow' }
 		defs.copy_prompt = { name: 'Cue copying: the confirm prompt, progress, or the last result' }
 		defs.all_top = { name: 'Group All: fixed name of its top connected machine' }
@@ -459,7 +458,7 @@ export default class QLabRebel extends InstanceBase {
 		for (const slot of this.machineSlots()) {
 			const p = fixedName(slot).toLowerCase()
 			const label = machineLabel(this.config, slot)
-			defs[`${p}_status`] = { name: `${label}: status (Not set up / Offline / Connected / Top of ...)` }
+			defs[`${p}_status`] = { name: `${label}: status (Not set up / Offline / Connected / Top)` }
 			defs[`${p}_name`] = { name: `${label}: name` }
 			defs[`${p}_host`] = { name: `${label}: host` }
 			for (const d of this.machineDefs.get(slot) ?? compileVariableDefinition()) {
@@ -619,7 +618,7 @@ export default class QLabRebel extends InstanceBase {
 			machine_status: {
 				type: 'boolean',
 				name: 'Machine status',
-				description: 'On when a QLab machine is connected, offline, or the top connected machine of a group.',
+				description: 'On when a QLab machine is connected, offline, or the top connected machine.',
 				options: [
 					{
 						type: 'dropdown',
@@ -638,24 +637,11 @@ export default class QLabRebel extends InstanceBase {
 						choices: [
 							{ id: 'connected', label: 'Connected' },
 							{ id: 'offline', label: 'Offline (or not set up)' },
-							{ id: 'top', label: 'Top of a group' },
+							{ id: 'top', label: 'The top connected machine' },
 						],
 						tooltip:
-							'Connected (default): talking to QLab. Offline: set up but not connected, or not set up. Top of a group: the ' +
-							'top connected machine of the group below.',
-					},
-					{
-						type: 'dropdown',
-						label: 'Group',
-						id: 'group',
-						default: 'default',
-						isVisibleExpression: "$(options:state) == 'top'",
-						choices: [
-							{ id: 'default', label: 'Default group' },
-							{ id: 'all', label: 'All' },
-							...range(groupCount(this.config)).map((g) => ({ id: `g${g}`, label: groupName(this.config, g) })),
-						],
-						tooltip: 'For "Top of a group": which group. Default: the default group.',
+							'Connected (default): talking to QLab. Offline: set up but not connected, or not set up. The top connected ' +
+							'machine: the first connected one in machine order.',
 					},
 				],
 				defaultStyle: { bgcolor: combineRgb(0, 102, 0), color: combineRgb(255, 255, 255) },
@@ -667,7 +653,7 @@ export default class QLabRebel extends InstanceBase {
 						case 'top':
 							return (
 								this.isConnected(slot) &&
-								followSlot(this.config, (s) => this.isConnected(s), fb.options.group ?? 'default') === slot
+								followSlot(this.config, (s) => this.isConnected(s), 'default') === slot
 							)
 						default:
 							return this.isConnected(slot)
